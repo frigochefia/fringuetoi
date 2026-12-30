@@ -43,7 +43,29 @@ header{position:sticky;top:0;z-index:5;background:#FFFEFDfffed;backdrop-filter:b
 <div class="modal-actions"><button type="button" class="btn plain" id="cancelSell">Annuler</button><button class="btn primary" type="submit">Publier l'annonce</button></div>
 </form></div>
 <div class="modal-back" id="detailModal"><div class="modal"><button class="btn plain" id="closeDetail" style="float:right">Fermer</button><div id="detailContent"></div></div></div>
-<div class="modal-back" id="accountModal"><div class="modal"><h2>Mon compte</h2><p>La création de comptes sécurisés sera ajoutée avec le serveur de FringueToi. Pour cette maquette, tu peux publier une annonce avec ton pseudo.</p><p class="small">Aucun mot de passe n'est demandé ni enregistré dans cette démonstration.</p><div class="modal-actions"><button class="btn primary" id="closeAccount">Compris</button></div></div></div>
+<div class="modal-back" id="accountModal"><div class="modal"><h2>Mon compte</h2><p>La création de comptes sécurisés sera ajoutée avec le serveur de FringueToi. Pour cette maquette, tu peux publier une annonce avec ton pseudo.</p><p class="small">Aucun mot de passe n'est demandé ni enregistré dans cette démonstration.</p><div class="modal-actions"><button class="btn primary" id="closeAccount">Compris</button></div></div></div><div class="modal-back" id="accountModal">
+  <div class="modal">
+    <h2>Mon compte FringueToi</h2>
+    <p>Connecte-toi ou crée ton compte gratuitement.</p>
+
+    <label class="field">
+      <span>Adresse e-mail</span>
+      <input id="accountEmail" type="email" required placeholder="ton@email.fr">
+    </label>
+
+    <label class="field">
+      <span>Mot de passe</span>
+      <input id="accountPassword" type="password" required minlength="8" placeholder="8 caractères minimum">
+    </label>
+
+    <div class="modal-actions">
+      <button class="btn plain" type="button" id="closeAccount">Fermer</button>
+      <button class="btn plain" type="button" id="signUpBtn">Créer un compte</button>
+      <button class="btn primary" type="button" id="signInBtn">Se connecter</button>
+    </div>
+    <p class="small" id="accountMessage"></p>
+  </div>
+</div>
 <div class="notice" id="notice" role="status"></div>
 <script>
 (()=>{'use strict';
@@ -77,7 +99,52 @@ $('#search').oninput=render;$('#sort').onchange=render;
 $('#favorites').onclick=()=>{showFavorites=!showFavorites;category='Tout';document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x.dataset.cat==='Tout'));render();if(showFavorites)$('#listingTitle').textContent='Mes favoris'};
 $('#browse').onclick=()=>document.querySelector('#categories').scrollIntoView({behavior:'smooth'});
 $('#openSell').onclick=()=>openModal('#sellModal');$('#cancelSell').onclick=()=>closeModal('#sellModal');$('#closeDetail').onclick=()=>closeModal('#detailModal');
-$('#accountBtn').onclick=()=>openModal('#accountModal');$('#closeAccount').onclick=()=>closeModal('#accountModal');
+$('#accountBtn').onclick = () => {
+  $('#accountMessage').textContent = '';
+  openModal('#accountModal');
+};
+
+$('#closeAccount').onclick = () => closeModal('#accountModal');
+
+$('#signUpBtn').onclick = async () => {
+  const email = $('#accountEmail').value.trim();
+  const password = $('#accountPassword').value;
+
+  if (!email || !password) {
+    $('#accountMessage').textContent = 'Remplis les deux champs.';
+    return;
+  }
+
+  const { error } = await window.supabaseClient.auth.signUp({
+    email,
+    password
+  });
+
+  $('#accountMessage').textContent = error
+    ? 'Erreur : ' + error.message
+    : 'Compte créé. Vérifie tes e-mails si une confirmation est demandée.';
+};
+
+$('#signInBtn').onclick = async () => {
+  const email = $('#accountEmail').value.trim();
+  const password = $('#accountPassword').value;
+
+  if (!email || !password) {
+    $('#accountMessage').textContent = 'Remplis les deux champs.';
+    return;
+  }
+
+  const { error } = await window.supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  $('#accountMessage').textContent = error
+    ? 'Erreur : ' + error.message
+    : 'Connexion réussie.';
+
+  if (!error) closeModal('#accountModal');
+};
 $('#itemPrice').oninput=()=>{let p=Number($('#itemPrice').value)||20;$('#commissionPreview').textContent=`Pour une vente à ${eur(p)}, le vendeur recevrait ${eur(p*.9)} après 10 % de commission.`};
 $('#sellForm').onsubmit=async e=>{e.preventDefault();const file=$('#itemImage').files[0];if(!file){notify('Ajoute une photo réelle de ton article.');return}if(!$('#authenticPhoto').checked){notify('Confirme que la photo est authentique et sans modification IA.');return}let image=fallback;if(file){if(!file.type.startsWith('image/')){notify('Choisis un fichier image.');return}if(file.size>2*1024*1024){notify('Photo trop lourde : choisis une image de moins de 2 Mo.');return}image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file)})}
 const p={id:Date.now(),name:$('#itemName').value.trim(),price:Number($('#itemPrice').value),cat:$('#itemCat').value,condition:$('#itemCondition').value,image,description:$('#itemDescription').value.trim(),seller:$('#sellerName').value.trim()||'Membre FringueToi'};
